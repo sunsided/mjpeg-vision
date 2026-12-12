@@ -128,6 +128,22 @@ fn split_ignores_garbage_and_embedded_thumbnails() {
 }
 
 #[test]
+fn split_keeps_the_images_behind_a_damaged_scan() {
+    let images: Vec<_> = split(fixture!("420").0).collect();
+    let mut damaged = images[0].to_vec();
+    let middle = damaged.len() - 100;
+    // Looks like a comment segment of 64 kB.
+    damaged[middle..middle + 4].copy_from_slice(&[0xff, 0xfe, 0xff, 0xff]);
+
+    let stream = [&*damaged, images[1], images[2]].concat();
+
+    assert_eq!(
+        split(&stream).collect::<Vec<_>>(),
+        [&*damaged, images[1], images[2]]
+    );
+}
+
+#[test]
 fn progressive_images_are_named_as_unsupported() {
     let image = include_bytes!("../fixtures/progressive.mjpeg");
 
