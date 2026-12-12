@@ -64,6 +64,16 @@ fn a_changing_quality_is_not_a_change() {
 }
 
 #[test]
+fn one_poor_image_does_not_hide_a_visitor() {
+    let reports = watch(include_bytes!("../fixtures/dip.mjpeg"));
+    let changed: Vec<_> = reports.iter().map(|report| report.changed).collect();
+
+    // The second image has quality 10, all others 60. The visitor arrives in the 13th.
+    assert_eq!(changed[..12], [0; 12], "an empty room");
+    assert!(changed[12] >= 10, "{changed:?}");
+}
+
+#[test]
 fn a_lamp_shifts_the_brightness_only() {
     let reports = watch(include_bytes!("../fixtures/lamp.mjpeg"));
     let shifts: Vec<_> = reports

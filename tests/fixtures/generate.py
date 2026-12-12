@@ -53,3 +53,7 @@ write("quality.mjpeg", [scene()] * 6, [60, 75, 40, 85, 60, 30], noise=2.0)
 
 # A lamp that adds 20 grey levels.
 write("lamp.mjpeg", [scene(), scene(), scene(light=20), scene(light=20)], [60] * 4, noise=2.0)
+
+# One image of poor quality, then an empty room for a while, then a visitor with little contrast.
+faint = 0.65 * scene() + 0.35 * scene((64, 40))
+write("dip.mjpeg", [scene()] * 12 + [faint] * 2, [60, 10] + [60] * 12, noise=2.0)

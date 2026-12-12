@@ -49,7 +49,7 @@ let mut detector = Detector::new(&mut memory, 4);
 - **Noise is not motion.** A block counts once it changed by more than the rounding of the encoder can explain, plus the threshold in grey levels.
 - **Slow motion is found.** The reference of a block stays until a change is proven, so small steps add up.
 - **Lamps and clouds are not motion.** The detector ignores the mean brightness of a block and reports the shift of the whole frame separately.
-- **The camera may change its quality** from frame to frame.
+- **The camera may change its quality** from frame to frame. When it gets much finer again, the detector takes a new reference, and slow motion starts to add up anew.
 
 `Decoder` yields the coefficients block by block if you need something else, for example a thumbnail with one pixel per block.
 

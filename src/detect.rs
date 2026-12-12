@@ -8,6 +8,10 @@
 //! is found, even if no two consecutive frames differ enough. Something that stays is
 //! reported once and then belongs to the scene.
 //!
+//! A poor image gives a poor reference. Once the camera quantizes a remembered frequency at
+//! least twice as finely again, all blocks become the new reference, after the comparison.
+//! Slow motion starts to add up anew from there.
+//!
 //! The mean brightness of the blocks is ignored, because lamps, clouds and automatic exposure
 //! change it all the time. [`Report::brightness_shift`] has it for the whole frame.
 
@@ -42,7 +46,7 @@ pub struct Detector<'a, const N: usize> {
     /// Blocks per row and rows of blocks that `memory` describes. Zero before the first frame
     /// and after a damaged one.
     grid: (usize, usize),
-    /// Coarsest quantization step so far for each remembered frequency.
+    /// Coarsest quantization step behind the references for each remembered frequency.
     steps: [u16; N],
     /// Mean dequantized DC value of the last frame.
     brightness: i32,
@@ -128,8 +132,9 @@ impl<'a, const N: usize> Detector<'a, N> {
     /// # Errors
     ///
     /// [`Error::OutOfMemory`] if the image has more blocks than the memory has entries, or the
-    /// errors of [`Decoder::new`] if the image is damaged. Blocks in front of the damage may
-    /// have been reported already. The next frame then becomes the new reference.
+    /// errors of [`Decoder`] if the image is damaged. Too little memory and damage in the
+    /// headers leave the reference as it was. Behind the headers, blocks in front of the damage
+    /// may have been reported already, and the next frame becomes the new reference.
     pub fn update(
         &mut self,
         image: &[u8],
@@ -150,6 +155,7 @@ impl<'a, const N: usize> Detector<'a, N> {
 
         let table = *decoder.table(0);
         let steps: [u16; N] = core::array::from_fn(|index| table[ZIGZAG[index + 1]]);
+        let is_finer = is_much_finer(&self.steps, &steps);
         let mut report = Report {
             blocks,
             changed: 0,
@@ -171,16 +177,22 @@ impl<'a, const N: usize> Detector<'a, N> {
             });
             let reference = &mut self.memory[block.y * grid.0 + block.x];
 
-            if !has_reference {
+            let changed =
+                has_reference && distance(reference, &values, &self.steps, &steps) > self.threshold;
+
+            if changed || is_finer || !has_reference {
                 *reference = values;
-            } else if distance(reference, &values, &self.steps, &steps) > self.threshold {
-                *reference = values;
+            }
+            if changed {
                 report.changed += 1;
                 report.bounds = Some(Bounds::around(report.bounds, block.x, block.y));
                 on_change(block.x, block.y);
             }
         }
 
+        if is_finer {
+            self.steps = steps;
+        }
         self.finish(&mut report, brightness, &steps);
         self.grid = grid;
 
@@ -202,6 +214,15 @@ impl<'a, const N: usize> Detector<'a, N> {
             *coarsest = (*coarsest).max(*step);
         }
     }
+}
+
+/// Whether a step shrank to half or less. References made with the old steps then hide changes
+/// that the new ones would show.
+fn is_much_finer<const N: usize>(before: &[u16; N], after: &[u16; N]) -> bool {
+    before
+        .iter()
+        .zip(after)
+        .any(|(&before, &after)| before / 2 >= after)
 }
 
 /// Proven change between two blocks: the sum of the squared gaps between the intervals that
