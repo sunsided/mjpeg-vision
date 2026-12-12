@@ -40,7 +40,13 @@ tasks:
     desc: Run unit and integration tests, then doctests
     cmds:
       - cargo test --workspace --all-targets {{.CLI_ARGS}}
+      - cargo test -p mjpeg-vision --no-default-features --all-targets
       - cargo test --workspace --doc
+
+  msrv:
+    desc: Check the library with the oldest supported Rust (rust-version in Cargo.toml)
+    cmds:
+      - cargo +1.85 check -p mjpeg-vision --all-targets --locked
 
   fmt:
     desc: Format all Rust sources
@@ -113,6 +119,7 @@ tasks:
       - task: lint
       - task: doc
       - task: test
+      - task: msrv
       - task: firmware
       - task: deny
       - task: reuse
