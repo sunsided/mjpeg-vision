@@ -105,6 +105,8 @@ pub struct App {
     next_frame: Option<Instant>,
     /// The running conversion.
     conversion: Option<Receiver<Progress>>,
+    /// Frames per second of the clip that is being converted.
+    rate: u8,
     /// The open file dialog.
     dialog: Option<Receiver<PathBuf>>,
     /// Message for the user, about progress or failure.
@@ -127,6 +129,7 @@ impl App {
             selected: None,
             next_frame: None,
             conversion: None,
+            rate: 0,
             dialog: None,
             status: "Open a video or drop one here.".into(),
             session: None,
@@ -140,6 +143,7 @@ impl App {
     fn convert(&mut self, context: &Context) {
         if let Some(video) = &self.video {
             self.status = "Converting…".into();
+            self.rate = self.settings.rate;
             self.conversion = Some(source::convert(video, &self.settings, waker(context)));
         }
     }
@@ -197,12 +201,7 @@ impl App {
                 self.status = format!("{} frames", clip.len());
                 self.conversion = None;
                 self.selected = None;
-                self.session = Some(Session::new(
-                    context,
-                    clip,
-                    self.settings.rate,
-                    self.parameters,
-                ));
+                self.session = Some(Session::new(context, clip, self.rate, self.parameters));
             }
         }
     }

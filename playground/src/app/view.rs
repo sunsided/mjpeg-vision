@@ -8,7 +8,7 @@ use mjpeg_vision::{Component, Error, Frame, dct};
 
 use super::App;
 use crate::analysis::Moment;
-use crate::convert::{channel, float, index};
+use crate::convert::{color, float, index};
 use crate::overlay::{BLUE, ORANGE, Overlay};
 
 impl App {
@@ -197,17 +197,4 @@ impl Plane {
     fn at(&self, x: usize, y: usize) -> u8 {
         self.samples[y / self.step.1 * self.stride + x / self.step.0]
     }
-}
-
-/// Converts full range `YCbCr` (JFIF) to a colour.
-fn color(luma: u8, blue: u8, red: u8) -> Color32 {
-    let luma = f32::from(luma);
-    let (blue, red) = (f32::from(blue) - 128.0, f32::from(red) - 128.0);
-    let level = |value: f32| channel(value / 255.0);
-
-    Color32::from_rgb(
-        level(luma + 1.402 * red),
-        level(luma - 0.344_136 * blue - 0.714_136 * red),
-        level(luma + 1.772 * blue),
-    )
 }

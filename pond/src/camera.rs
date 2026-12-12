@@ -4,10 +4,10 @@
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
 use std::sync::LazyLock;
 
-use eframe::egui::{Color32, ColorImage};
+use eframe::egui::ColorImage;
 use mjpeg_vision::{Block, Component, dct};
 
-use crate::convert::channel;
+use crate::convert::color;
 use crate::pond::{Color, HEIGHT, Picture, WIDTH};
 use crate::quality;
 
@@ -117,21 +117,4 @@ fn quantize(coefficients: &[f32; 64], table: &[u16; 64]) -> Block {
     std::array::from_fn(|index| {
         (coefficients[index] / f32::from(table[index])).round_ties_even() as i16
     })
-}
-
-/// Converts full range `YCbCr` (JFIF) to a colour.
-fn color(luma: u8, blue: u8, red: u8) -> Color32 {
-    let (luma, blue, red) = (
-        f32::from(luma),
-        f32::from(blue) - 128.0,
-        f32::from(red) - 128.0,
-    );
-    let [red, green, blue] = [
-        luma + 1.402 * red,
-        luma - 0.344_136 * blue - 0.714_136 * red,
-        luma + 1.772 * blue,
-    ]
-    .map(|level| channel(level / 255.0));
-
-    Color32::from_rgb(red, green, blue)
 }

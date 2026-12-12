@@ -41,9 +41,10 @@ impl App {
                     .step_by(16.0)
                     .text("width"),
             );
-            ui.add(Slider::new(&mut settings.rate, 1..=60).text("frames/s"));
             ui.checkbox(&mut settings.full_height_chroma, "4:2:2 chroma");
         });
+        ui.add(Slider::new(&mut settings.rate, 1..=60).text("frames/s"))
+            .on_hover_text("For a stream that is already Motion JPEG, this is the playback speed");
         ui.add(Slider::new(&mut settings.start, 0.0..=600.0).text("start, s"));
         ui.add(Slider::new(&mut settings.duration, 1.0..=120.0).text("length, s"));
 

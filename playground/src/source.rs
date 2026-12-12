@@ -18,13 +18,13 @@ const MAX_ERROR_BYTES: u64 = 4096;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     /// Copy an existing Motion JPEG stream instead of encoding. Ignores everything below
-    /// except for `start` and `duration`.
+    /// except for `rate`, `start` and `duration`.
     pub pass_through: bool,
     /// Quality on the scale of libjpeg, 1 to 100.
     pub quality: u16,
     /// Width in pixels. The height follows from the aspect ratio.
     pub width: u16,
-    /// Frames per second.
+    /// Frames per second. Only the playback speed if the stream is copied.
     pub rate: u8,
     /// Start of the clip in seconds.
     pub start: f32,
