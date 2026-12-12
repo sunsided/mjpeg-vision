@@ -65,13 +65,13 @@ The same caution applies to applications. Comparing a sum of coefficient magnitu
 
 Data from Google Patents on 2026-12-12. Its status and expiry dates are estimates.
 
-Claim 1 of each was read in the text of Google Patents, in translation where needed. All independent claims were read only for US9712828B2. Other independent claims may be broader.
+Claim 1 of each was read in the text of Google Patents, in translation where needed. All independent claims were read only for US9712828B2, US9648355B2 and US10284880B2. Other independent claims may be broader.
 
 | Patent | Owner | Status | Relation |
 |---|---|---|---|
 | [US9712828B2](https://patents.google.com/patent/US9712828B2/en) | Indian Statistical Institute | Active until 2035-07-23, maintenance fees recorded as paid. Family: United States and one international application. No national patents elsewhere listed | **Claim 1 comes very close to a background model on DCT coefficients**, see "On hold" |
 | [US10321132B2](https://patents.google.com/patent/US10321132B2/en), [US9053366B2](https://patents.google.com/patent/US9053366B2/en), [EP2770740B1](https://patents.google.com/patent/EP2770740B1/en) | Honeywell | Active, estimated expiry 2033 to 2034. US9497479B2 and Chinese members not read | Claim 1 of each detects motion from macroblock *sizes*. Not implemented, see "Excluded" |
-| [US10284880B2](https://patents.google.com/patent/US10284880B2/en), [US9648355B2](https://patents.google.com/patent/US9648355B2/en) | Eagle Eye Networks, now Brivo | Active, estimated expiry 2035 | Compression of JPEG sequences: differences to key frames are filtered and stored. This crate does not write images. Relevant for an application that thins out recordings this way |
+| [US10284880B2](https://patents.google.com/patent/US10284880B2/en), [US9648355B2](https://patents.google.com/patent/US9648355B2/en) | Eagle Eye Networks, now Brivo | Active, estimated expiry 2035 | Compression of JPEG sequences relative to key frames. No independent claim requires that an image is encoded again, so the fact that this crate writes none is not what separates it. US9648355B2 claim 1 needs a low-pass filter chosen to reach a target compression size. US10284880B2 claims 1, 2 and 12 need "conditioned" coefficients of the frames between key frames, which are stored. Claim 2 is the closest: differences to a key frame and a selection of blocks to condition. This crate selects no key frames and alters no coefficients. Relevant for an application that thins out recordings this way |
 | [US11164328B2](https://patents.google.com/patent/US11164328B2/en) | Pintel | Active, estimated expiry 2039 | Claim 1 needs the data size of macroblocks and motion vectors |
 | [US11257226B1](https://patents.google.com/patent/US11257226B1/en) | Amazon | Active, estimated expiry 2039 | Claim 1 needs downsampled pixels and a trained classifier |
 | [US11887314B2](https://patents.google.com/patent/US11887314B2/en) | SmartThings | Active, estimated expiry 2041 | Claim 1 needs motion vectors and trained models |
@@ -85,6 +85,7 @@ Claim 1 of each was read in the text of Google Patents, in translation where nee
 | [EP1255226B1](https://patents.google.com/patent/EP1255226B1/en) | Compushack | Expired in 2021 | Compares sums of coefficients of two coded images |
 | [US20060013495A1](https://patents.google.com/patent/US20060013495A1/en), [WO2003010727A1](https://patents.google.com/patent/WO2003010727A1/en) | Agency for Science, Technology and Research, Singapore | Abandoned; ceased | Changes and a learned background from quantized coefficients, Motion JPEG included. Prior art for `change` and the background model |
 | [US4855825A](https://patents.google.com/patent/US4855825A/en), [US4958226A](https://patents.google.com/patent/US4958226A/en) | VISTA COMMUNICATION INSTRUMENTS Inc; AT&T | Expired in 2006 and 2009 | Prior art for the replacement rule of `Detector` and for the limited block matching |
+| [US5809173A](https://patents.google.com/patent/US5809173A/en) | AMD | Expired, filed in 1995 | Claim 1 reuses the result of the inverse transform if the coefficients of a block differ from the previous frame by less than a threshold. Not implemented. Further prior art for comparing coefficients between frames |
 | [US4698672A](https://patents.google.com/patent/US4698672A/en) | Compression Labs | Expired in 2006 | Run-length coding, once asserted against JPEG |
 
 ## Searches
