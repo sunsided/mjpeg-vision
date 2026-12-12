@@ -1,0 +1,12 @@
+[package]
+name = "background-models-detector"
+description = "Prints the blocks that Detector reports, for experiment.py"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+mjpeg-vision = { path = "../../.." }
+
+# Not a member of the main workspace: this is a record of an experiment.
+[workspace]
