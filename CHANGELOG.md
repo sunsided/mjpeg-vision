@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor version can break the API.
 
+## 0.1.1 - 2026-12-12
+
+### Fixed
+
+- `Detector` no longer stays less sensitive after an image of poor quality. Once the camera quantizes at least twice as finely again, the blocks of that image become the new reference. Slow motion starts to add up anew from there.
+- `split` no longer loses the images behind damaged picture data. The damage could look like a segment and hide up to 64 kB of the stream.
+- The documentation of `Detector::update` says which errors keep the reference.
+
 ## 0.1.0 - 2026-12-12
 
 First release.

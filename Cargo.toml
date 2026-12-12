@@ -23,7 +23,7 @@ private_intra_doc_links = "allow"
 [package]
 name = "mjpeg-vision"
 description = "Motion detection and vision on Motion JPEG without decoding pixels: no_std, no heap, integers only. Reads the DCT coefficients a camera already computed"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.85"
 authors = ["Markus Mayer <widemeadows@gmail.com>"]
