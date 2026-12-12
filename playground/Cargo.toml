@@ -1,0 +1,18 @@
+[package]
+name = "mjpeg-vision-playground"
+description = "Interactive view of what Motion JPEG coefficients reveal"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+authors = ["Markus Mayer <widemeadows@gmail.com>"]
+license = "EUPL-1.2 OR MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+eframe = "0.38"
+egui_plot = "0.39"
+mjpeg-vision = { path = ".." }
+rfd = "0.18"
+
+[lints]
+workspace = true

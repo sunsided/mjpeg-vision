@@ -1,0 +1,118 @@
+# https://taskfile.dev
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - task --list --sort=none
+    silent: true
+
+  run:
+    desc: Open the koi pond, a demo that needs no video
+    cmds:
+      - cargo run --release -p mjpeg-vision-pond
+
+  web:
+    desc: Serve the koi pond as a web page and rebuild it on changes (needs trunk)
+    dir: pond
+    cmds:
+      - trunk serve --release {{.CLI_ARGS}}
+
+  web:build:
+    desc: Build the web page into target/pond-web (needs trunk)
+    dir: pond
+    cmds:
+      - trunk build --release --public-url ./
+
+  firmware:
+    desc: Run the motion detector on an emulated Cortex-M0 with 16 kB of RAM (needs QEMU)
+    dir: firmware
+    cmds:
+      - cargo run --release
+
+  play:
+    desc: Open the playground, optionally with a video (task play -- video.mp4)
+    dir: '{{.USER_WORKING_DIR}}'
+    cmds:
+      - cargo run --release --manifest-path '{{.TASKFILE_DIR}}/Cargo.toml' -p mjpeg-vision-playground -- {{.CLI_ARGS}}
+
+  test:
+    desc: Run unit and integration tests, then doctests
+    cmds:
+      - cargo test --workspace --all-targets {{.CLI_ARGS}}
+      - cargo test --workspace --doc
+
+  fmt:
+    desc: Format all Rust sources
+    cmds:
+      - cargo fmt --all
+      - cargo fmt --manifest-path firmware/Cargo.toml
+
+  fmt:check:
+    desc: Check formatting without modifying files
+    cmds:
+      - cargo fmt --all --check
+      - cargo fmt --manifest-path firmware/Cargo.toml --check
+
+  lint:
+    desc: Run all linters
+    cmds:
+      - task: lint:clippy
+      - task: lint:separators
+      - task: lint:readme
+      - task: lint:typos
+
+  lint:clippy:
+    desc: Clippy (pedantic, warnings as errors)
+    cmds:
+      - cargo clippy --workspace --all-targets -- -D warnings
+      - cargo clippy -p mjpeg-vision --no-default-features --target thumbv6m-none-eabi -- -D warnings
+      - cd firmware && cargo clippy --release -- -D warnings
+      - cd pond && cargo clippy --target wasm32-unknown-unknown -- -D warnings
+
+  lint:separators:
+    desc: Fail on `// ----` style separator comments (split the file into modules instead)
+    cmds:
+      - "! grep -rnE --include='*.rs' --exclude-dir=target --exclude-dir=.git '^[[:space:]]*//+[[:space:]]*[-=*#~_/]{4,}' ."
+
+  lint:readme:
+    desc: Fail on relative links in the README (crates.io needs absolute URLs)
+    cmds:
+      - |
+        if grep -noE '(\]\(|src=")[^)"]*' README.md | grep -vE ':(\]\(|src=")(https?://|#|mailto:)'; then
+          echo "use absolute URLs for these links"
+          exit 1
+        fi
+
+  lint:typos:
+    desc: Spell-check code and docs
+    cmds:
+      - typos
+
+  doc:
+    desc: Build docs including private items, warnings as errors
+    env:
+      RUSTDOCFLAGS: -D warnings
+    cmds:
+      - cargo doc --workspace --no-deps --document-private-items
+
+  deny:
+    desc: Check advisories, licenses, bans and sources
+    cmds:
+      - cargo deny check
+
+  reuse:
+    desc: Check that every file has licensing information
+    cmds:
+      - uvx reuse lint --quiet
+
+  ci:
+    desc: Run every check
+    cmds:
+      - task: fmt:check
+      - task: lint
+      - task: doc
+      - task: test
+      - task: firmware
+      - task: deny
+      - task: reuse

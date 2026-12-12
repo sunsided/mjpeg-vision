@@ -1,0 +1,57 @@
+[workspace]
+members = ["playground", "pond"]
+exclude = ["firmware"]
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+mod_module_files = "deny"
+missing_docs_in_private_items = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+undocumented_unsafe_blocks = "warn"
+multiple_unsafe_ops_per_block = "warn"
+cognitive_complexity = "warn"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "allow"
+
+[package]
+name = "mjpeg-vision"
+description = "Motion detection and vision on Motion JPEG without decoding pixels: no_std, no heap, integers only. Reads the DCT coefficients a camera already computed"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+authors = ["Markus Mayer <widemeadows@gmail.com>"]
+exclude = ["Taskfile.dist.yaml", "_typos.toml", "clippy.toml", "deny.toml", "rustfmt.toml", "playground", "pond", "firmware", "docs", "/.github"]
+license = "EUPL-1.2 OR MIT OR Apache-2.0"
+readme = "README.md"
+keywords = ["mjpeg", "jpeg", "dct", "motion-detection", "no_std"]
+categories = ["computer-vision", "multimedia::video", "embedded", "no-std::no-alloc"]
+
+[features]
+default = ["std"]
+# Whole frames in memory and the analysis on top: `Frame`, `features`, `change`
+# and `motion`. Without it, the crate is `no_std` and needs no heap.
+std = []
+
+[dependencies]
+
+[lints]
+workspace = true
+
+# Motion search and the robustness tests are slow without optimization; overflow checks stay on.
+[profile.test]
+opt-level = 2
+
+# Small enough to load on a phone. Only the web build of the pond uses it.
+[profile.web]
+inherits = "release"
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

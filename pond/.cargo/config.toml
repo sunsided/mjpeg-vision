@@ -1,0 +1,4 @@
+# The motion search runs several times faster with vector instructions. Browsers have them
+# since 2021, Safari since version 16.4 from 2023.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]

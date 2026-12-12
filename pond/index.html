@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b2527" />
+    <meta name="description" content="A koi pond, seen by a camera and by its JPEG coefficients." />
+    <title>Koi, from JPEG coefficients</title>
+    <link data-trunk rel="rust" data-bin="mjpeg-vision-pond" data-cargo-profile="web" data-wasm-opt="0" />
+    <style>
+      html, body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #0b2527;
+      }
+      canvas {
+        display: block;
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        /* Dragging the line must not scroll or zoom the page. */
+        touch-action: none;
+      }
+      #message {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 2rem;
+        text-align: center;
+        color: #f4ead8;
+        font: 1.25rem system-ui, sans-serif;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="pond" aria-label="A koi pond next to a drawing of its JPEG coefficients"></canvas>
+    <div id="message" role="status">Filling the pond…</div>
+    <noscript>This demo needs JavaScript and WebAssembly.</noscript>
+  </body>
+</html>
