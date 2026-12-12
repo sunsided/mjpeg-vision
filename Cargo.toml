@@ -23,12 +23,13 @@ private_intra_doc_links = "allow"
 [package]
 name = "mjpeg-vision"
 description = "Motion detection and vision on Motion JPEG without decoding pixels: no_std, no heap, integers only. Reads the DCT coefficients a camera already computed"
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 authors = ["Markus Mayer <widemeadows@gmail.com>"]
 exclude = ["Taskfile.dist.yaml", "_typos.toml", "clippy.toml", "deny.toml", "rustfmt.toml", "playground", "pond", "firmware", "docs", "/.github"]
 license = "EUPL-1.2 OR MIT OR Apache-2.0"
+repository = "https://github.com/sunsided/mjpeg-vision"
 readme = "README.md"
 keywords = ["mjpeg", "jpeg", "dct", "motion-detection", "no_std"]
 categories = ["computer-vision", "multimedia::video", "embedded", "no-std::no-alloc"]

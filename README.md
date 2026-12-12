@@ -23,8 +23,6 @@ It is the wrong tool if you want to know *what* moved, if your video is H.264 or
 
 ## On a microcontroller
 
-The crate is not released yet. Once it is:
-
 ```toml
 [dependencies]
 mjpeg-vision = { version = "0.1", default-features = false }
