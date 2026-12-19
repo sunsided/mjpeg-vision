@@ -6,7 +6,7 @@ Versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor 
 
 ### Changed
 
-- `dct::pixels` is part of the `no_std` core. It uses integers only and needs no floating point unit, so firmware can turn the blocks of a `Decoder` into pixels. Results stay within one grey level of an exact transform. `dct::plane` and `dct::dequantize` still need `std`.
+- `dct::pixels` is part of the `no_std` core. It uses integers only and needs no floating point unit, so firmware can turn the blocks of a `Decoder` into pixels. It uses the factorization of Arai, Agui and Nakajima: 208 multiplications per block instead of over 1000. Results stay within one grey level of an exact transform. `dct::plane` and `dct::dequantize` still need `std`.
 
 ## 0.1.1 - 2026-12-12
 

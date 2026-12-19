@@ -6,50 +6,60 @@
 //!
 //! [`pixels`] is part of the `no_std` core: integers only, no tables in RAM. With the blocks of
 //! a [`Decoder`](crate::Decoder), it gives the pixels of an image one block at a time.
+//!
+//! The inverse transform is the factorization of Arai, Agui and Nakajima, as in libjpeg's
+//! `jidctfst.c`: five multiplications per row of eight samples. Its remaining scale factors
+//! are applied together with the quantization steps.
 
 use crate::Block;
 #[cfg(feature = "std")]
 use crate::Component;
 
-/// Fractional bits of [`BASIS`].
-const PRECISION: u32 = 13;
+/// Fractional bits of the constants in [`inverse`].
+const CONSTANT_BITS: u32 = 10;
 
-/// Fractional bits kept between the two passes of [`pixels`].
-const PASS_BITS: u32 = 1;
+/// Fractional bits of the samples in both passes of [`pixels`].
+const FRACTION_BITS: u32 = 3;
 
-/// Largest magnitude of a dequantized coefficient. Blocks of 8-bit samples stay below 2048 plus
-/// half a step, and a step above 4096 always quantizes them to zero. The limit keeps the
-/// integer transform from overflowing on corrupt data.
-const LIMIT: i32 = 4096;
+/// Bits of the factor 8 between coefficients and samples: the DC coefficient is 8 times the
+/// mean, and the two passes of [`inverse`] give 8 times the samples.
+const NORMALIZATION_BITS: u32 = 3;
 
-/// `cos(kπ/16) / 2` in units of `2^-PRECISION`, for `k` from 0 to 8.
-const HALF_COSINES: [i32; 9] = [4096, 4017, 3784, 3406, 2896, 2276, 1567, 799, 0];
+/// Fractional bits of [`SCALES`] and [`PRESCALE`].
+const SCALE_BITS: u32 = 14;
 
-/// The transform as a matrix: `BASIS[u][x]` is the weight of frequency `u` at sample `x`, in
-/// units of `2^-PRECISION`. The constant row 0 is `1/√8 = cos(4π/16) / 2`.
-const BASIS: [[i32; 8]; 8] = {
-    let mut basis = [[HALF_COSINES[4]; 8]; 8];
-    let mut u = 1;
-    while u < 8 {
-        let mut x = 0;
-        while x < 8 {
-            basis[u][x] = half_cosine((2 * x + 1) * u);
-            x += 1;
-        }
-        u += 1;
+/// Largest magnitude of a dequantized coefficient. Coefficients of 8-bit samples are at most
+/// 1024 in magnitude, so a nonzero dequantized value is at most twice that. The limit keeps the integer transform from
+/// overflowing on corrupt data: the largest intermediate value is 27 times the limit.
+const LIMIT: i32 = 2048;
+
+/// `√2 · cos(kπ/16)` in units of `2^-SCALE_BITS`, with 1 for `k = 0`: the scale factor the
+/// factorization leaves to frequency `k`.
+const SCALES: [i32; 8] = [16384, 22725, 21407, 19266, 16384, 12873, 8867, 4520];
+
+/// The scale factor of each coefficient in natural order, in units of `2^-SCALE_BITS`. With it,
+/// the two passes of [`inverse`] give eight times the samples.
+const PRESCALE: [i32; 64] = {
+    let mut prescale = [0; 64];
+    let mut index = 0;
+    while index < 64 {
+        prescale[index] = round_shift(SCALES[index / 8] * SCALES[index % 8], SCALE_BITS);
+        index += 1;
     }
-    basis
+    prescale
 };
 
-/// `cos(nπ/16) / 2` for any `n`, from the first quadrant by symmetry.
-const fn half_cosine(n: usize) -> i32 {
-    match n % 32 {
-        n @ 0..=8 => HALF_COSINES[n],
-        n @ 9..=16 => -HALF_COSINES[16 - n],
-        n @ 17..=24 => -HALF_COSINES[n - 16],
-        n => HALF_COSINES[32 - n],
-    }
-}
+/// `√2` in units of `2^-CONSTANT_BITS`.
+const SQRT_2: i32 = 1448;
+
+/// `2 cos(π/8)` in units of `2^-CONSTANT_BITS`.
+const COS_1: i32 = 1892;
+
+/// `2 (cos(π/8) − cos(3π/8))` in units of `2^-CONSTANT_BITS`.
+const COS_DIFFERENCE: i32 = 1108;
+
+/// `2 (cos(π/8) + cos(3π/8))` in units of `2^-CONSTANT_BITS`.
+const COS_SUM: i32 = 2676;
 
 /// Multiplies a block with its quantization steps.
 #[cfg(feature = "std")]
@@ -72,39 +82,75 @@ pub fn dequantize(block: &Block, table: &[u16; 64]) -> [f32; 64] {
 /// ```
 #[must_use]
 pub fn pixels(block: &Block, table: &[u16; 64]) -> [u8; 64] {
-    let coefficients: [i32; 64] = core::array::from_fn(|index| {
-        (i32::from(block[index]) * i32::from(table[index])).clamp(-LIMIT, LIMIT)
-    });
+    let dequantized =
+        |index: usize| (i32::from(block[index]) * i32::from(table[index])).clamp(-LIMIT, LIMIT);
     if block[1..].iter().all(|&value| value == 0) {
-        return [level(coefficients[0], 3); 64];
+        return [level(dequantized(0), NORMALIZATION_BITS); 64];
     }
 
-    let columns = inverse_columns(&coefficients);
-    let mut output = [0; 64];
+    let mut samples: [i32; 64] = core::array::from_fn(|index| {
+        round_shift(
+            dequantized(index) * PRESCALE[index],
+            SCALE_BITS - FRACTION_BITS,
+        )
+    });
 
-    for (y, row) in output.chunks_exact_mut(8).enumerate() {
-        for (x, pixel) in row.iter_mut().enumerate() {
-            let sum = (0..8).map(|u| columns[y][u] * BASIS[u][x]).sum();
-            *pixel = level(sum, PRECISION + PASS_BITS);
+    for u in 0..8 {
+        let column = inverse(core::array::from_fn(|v| samples[8 * v + u]));
+        for (v, value) in column.into_iter().enumerate() {
+            samples[8 * v + u] = value;
+        }
+    }
+
+    let mut output = [0; 64];
+    for y in 0..8 {
+        let row = inverse(core::array::from_fn(|u| samples[8 * y + u]));
+        for (x, value) in row.into_iter().enumerate() {
+            output[8 * y + x] = level(value, FRACTION_BITS + NORMALIZATION_BITS);
         }
     }
 
     output
 }
 
-/// First pass: the vertical transform of each column. `columns[y][u]` holds row `y` of
-/// frequency column `u`, with [`PASS_BITS`] fractional bits.
-fn inverse_columns(coefficients: &[i32; 64]) -> [[i32; 8]; 8] {
-    let mut columns = [[0; 8]; 8];
+/// One-dimensional inverse transform of eight prescaled coefficients, after libjpeg's
+/// `jidctfst.c`. The result keeps the fractional bits of the input.
+fn inverse(input: [i32; 8]) -> [i32; 8] {
+    let multiply = |value: i32, constant: i32| (value * constant) >> CONSTANT_BITS;
 
-    for (y, row) in columns.iter_mut().enumerate() {
-        for (u, value) in row.iter_mut().enumerate() {
-            let sum: i32 = (0..8).map(|v| coefficients[8 * v + u] * BASIS[v][y]).sum();
-            *value = round_shift(sum, PRECISION - PASS_BITS);
-        }
-    }
+    let sum_04 = input[0] + input[4];
+    let difference_04 = input[0] - input[4];
+    let sum_26 = input[2] + input[6];
+    let rotated_26 = multiply(input[2] - input[6], SQRT_2) - sum_26;
 
-    columns
+    let even = [
+        sum_04 + sum_26,
+        difference_04 + rotated_26,
+        difference_04 - rotated_26,
+        sum_04 - sum_26,
+    ];
+
+    let sum_53 = input[5] + input[3];
+    let difference_53 = input[5] - input[3];
+    let sum_17 = input[1] + input[7];
+    let difference_17 = input[1] - input[7];
+
+    let common = multiply(difference_53 + difference_17, COS_1);
+    let odd_7 = sum_17 + sum_53;
+    let odd_6 = common - multiply(difference_53, COS_SUM) - odd_7;
+    let odd_5 = multiply(sum_17 - sum_53, SQRT_2) - odd_6;
+    let odd_4 = multiply(difference_17, COS_DIFFERENCE) - common + odd_5;
+
+    [
+        even[0] + odd_7,
+        even[1] + odd_6,
+        even[2] + odd_5,
+        even[3] - odd_4,
+        even[3] + odd_4,
+        even[2] - odd_5,
+        even[1] - odd_6,
+        even[0] - odd_7,
+    ]
 }
 
 /// Divides by `2^shift`, rounding halves up.

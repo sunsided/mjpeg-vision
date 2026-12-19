@@ -2,6 +2,18 @@
 
 use mjpeg_vision::{Block, dct};
 
+/// Weight of frequency `u` at sample `x` in the orthonormal transform.
+fn weight(u: usize, x: usize) -> f64 {
+    let scale = if u == 0 {
+        std::f64::consts::FRAC_1_SQRT_2
+    } else {
+        1.0
+    };
+    let n = u8::try_from((2 * x + 1) * u).expect("at most 105");
+    let angle = f64::from(n) * std::f64::consts::PI / 16.0;
+    0.5 * scale * angle.cos()
+}
+
 /// Exact inverse transform of dequantized coefficients, rounded and clamped like a pixel.
 #[expect(
     clippy::cast_possible_truncation,
@@ -9,17 +21,6 @@ use mjpeg_vision::{Block, dct};
     reason = "clamped to the range of u8"
 )]
 fn reference(block: &Block, table: &[u16; 64]) -> [u8; 64] {
-    let weight = |u: usize, x: usize| {
-        let scale = if u == 0 {
-            std::f64::consts::FRAC_1_SQRT_2
-        } else {
-            1.0
-        };
-        let n = u8::try_from((2 * x + 1) * u).expect("at most 105");
-        let angle = f64::from(n) * std::f64::consts::PI / 16.0;
-        0.5 * scale * angle.cos()
-    };
-
     std::array::from_fn(|index| {
         let (y, x) = (index / 8, index % 8);
         let sample: f64 = (0..64)
@@ -63,6 +64,40 @@ fn within_one_level_of_the_exact_transform() {
 
         let ours = dct::pixels(&block, &table);
         let exact = reference(&block, &table);
+        for (ours, exact) in ours.iter().zip(&exact) {
+            assert!(ours.abs_diff(*exact) <= 1, "{block:?}: {ours} vs {exact}");
+        }
+    }
+}
+
+/// Exact forward transform of a block of centred samples, rounded to whole coefficients.
+#[expect(clippy::cast_possible_truncation, reason = "at most 1024 in magnitude")]
+fn forward(samples: &[i16; 64]) -> Block {
+    std::array::from_fn(|index| {
+        let (v, u) = (index / 8, index % 8);
+        let sum: f64 = (0..64)
+            .map(|i| f64::from(samples[i]) * weight(v, i / 8) * weight(u, i % 8))
+            .sum();
+        sum.round() as i16
+    })
+}
+
+/// High-contrast blocks with a step of 1 have the largest valid coefficients, where fixed-point
+/// errors are largest.
+#[test]
+fn within_one_level_for_high_contrast() {
+    let mut random = Random(7);
+
+    for _ in 0..500 {
+        let samples = std::array::from_fn(|_| match random.next(2) {
+            -2 => -128,
+            2 => 127,
+            _ => random.next(128).min(127),
+        });
+        let block = forward(&samples);
+
+        let ours = dct::pixels(&block, &[1; 64]);
+        let exact = reference(&block, &[1; 64]);
         for (ours, exact) in ours.iter().zip(&exact) {
             assert!(ours.abs_diff(*exact) <= 1, "{block:?}: {ours} vs {exact}");
         }
