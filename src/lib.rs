@@ -53,7 +53,6 @@
 
 #[cfg(feature = "std")]
 pub mod change;
-#[cfg(feature = "std")]
 pub mod dct;
 pub mod detect;
 #[cfg(feature = "std")]

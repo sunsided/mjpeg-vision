@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor version can break the API.
 
+## Unreleased
+
+### Changed
+
+- `dct::pixels` is part of the `no_std` core. It uses integers only and needs no floating point unit, so firmware can turn the blocks of a `Decoder` into pixels. Results stay within one grey level of an exact transform. `dct::plane` and `dct::dequantize` still need `std`.
+
 ## 0.1.1 - 2026-12-12
 
 ### Fixed

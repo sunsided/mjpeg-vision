@@ -1,0 +1,88 @@
+//! The integer inverse transform against an exact one in `f64`.
+
+use mjpeg_vision::{Block, dct};
+
+/// Exact inverse transform of dequantized coefficients, rounded and clamped like a pixel.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "clamped to the range of u8"
+)]
+fn reference(block: &Block, table: &[u16; 64]) -> [u8; 64] {
+    let weight = |u: usize, x: usize| {
+        let scale = if u == 0 {
+            std::f64::consts::FRAC_1_SQRT_2
+        } else {
+            1.0
+        };
+        let n = u8::try_from((2 * x + 1) * u).expect("at most 105");
+        let angle = f64::from(n) * std::f64::consts::PI / 16.0;
+        0.5 * scale * angle.cos()
+    };
+
+    std::array::from_fn(|index| {
+        let (y, x) = (index / 8, index % 8);
+        let sample: f64 = (0..64)
+            .map(|i| {
+                let (v, u) = (i / 8, i % 8);
+                f64::from(block[i]) * f64::from(table[i]) * weight(v, y) * weight(u, x)
+            })
+            .sum();
+        (sample + 128.0).round().clamp(0.0, 255.0) as u8
+    })
+}
+
+/// A small linear congruential generator, so the test needs no dependency.
+struct Random(u32);
+
+impl Random {
+    /// A value in `-range..=range`.
+    fn next(&mut self, range: i16) -> i16 {
+        self.0 = self.0.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let span = 2 * u32::from(range.unsigned_abs()) + 1;
+        let offset = i32::try_from((self.0 >> 8) % span).expect("small");
+        i16::try_from(offset - i32::from(range)).expect("within the range")
+    }
+}
+
+/// Random sparse blocks with realistic coefficients decode like the exact transform.
+#[test]
+fn within_one_level_of_the_exact_transform() {
+    // Coarser for higher frequencies, as cameras do.
+    let table: [u16; 64] =
+        std::array::from_fn(|index| u16::try_from(2 + 2 * (index % 8 + index / 8)).expect("small"));
+    let mut random = Random(1);
+
+    for _ in 0..2000 {
+        let block: Block = std::array::from_fn(|index| match index {
+            0 => random.next(60),
+            1..16 => random.next(12),
+            _ if random.next(3) == 0 => random.next(4),
+            _ => 0,
+        });
+
+        let ours = dct::pixels(&block, &table);
+        let exact = reference(&block, &table);
+        for (ours, exact) in ours.iter().zip(&exact) {
+            assert!(ours.abs_diff(*exact) <= 1, "{block:?}: {ours} vs {exact}");
+        }
+    }
+}
+
+/// Corrupt coefficients and steps neither overflow nor panic.
+#[test]
+fn survives_extreme_coefficients() {
+    for value in [i16::MIN, i16::MAX] {
+        let _ = dct::pixels(&[value; 64], &[u16::MAX; 64]);
+        let _ = dct::pixels(
+            &std::array::from_fn(|i| {
+                if i % 2 == 0 {
+                    value
+                } else {
+                    -value.saturating_add(1)
+                }
+            }),
+            &[255; 64],
+        );
+    }
+}

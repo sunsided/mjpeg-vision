@@ -2,6 +2,7 @@
 
 #[cfg(feature = "std")]
 mod analysis;
+mod dct;
 #[cfg(feature = "std")]
 mod decoder;
 mod detector;

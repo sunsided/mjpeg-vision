@@ -98,6 +98,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## What it extracts
 
+In the core, `dct::pixels` turns the coefficients of one block back into 64 pixels, with integers only. A microcontroller can decode just the blocks it needs, such as those where `Detector` found a change.
+
 With `std`:
 
 | Module | Question | Needs |
